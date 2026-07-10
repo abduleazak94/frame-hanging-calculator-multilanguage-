@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frame Hanging Point Calculator</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --accent: #111827;
+      --danger: #b91c1c;
+    }
+
+    * { box-sizing: border-box; }
+
+    html[dir="rtl"] body { direction: rtl; }
+    html[dir="rtl"] label, html[dir="rtl"] .subtitle, html[dir="rtl"] .note, html[dir="rtl"] .error { text-align: right; }
+    html[dir="rtl"] input, html[dir="rtl"] select { text-align: right; }
+    html[dir="rtl"] table { direction: rtl; }
+    html[dir="rtl"] .summary-item { text-align: right; }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+      margin-bottom: 22px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(180px, 1fr));
+      gap: 16px;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 15px;
+    }
+
+    input:focus {
+      outline: 2px solid #9ca3af;
+      border-color: #9ca3af;
+    }
+
+    input:disabled {
+      background: #e5e7eb;
+      color: #6b7280;
+      cursor: not-allowed;
+    }
+
+    button {
+      margin-top: 18px;
+      background: var(--accent);
+      color: white;
+      border: 0;
+      border-radius: 9px;
+      padding: 12px 20px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover {
+      opacity: 0.92;
+    }
+
+    .error {
+      color: var(--danger);
+      font-weight: 700;
+      margin-top: 14px;
+      min-height: 20px;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .summary-item {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 9px;
+      padding: 12px;
+    }
+
+    .summary-item strong {
+      display: block;
+      font-size: 18px;
+      margin-top: 4px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 720px;
+    }
+
+    th, td {
+      border: 1px solid #e5e7eb;
+      padding: 11px;
+      text-align: center;
+    }
+
+    th {
+      background: #f3f4f6;
+    }
+
+    .hidden { display: none; }
+
+    .note {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 12px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 800px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+      .summary { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 520px) {
+      body { padding: 12px; }
+      .grid, .summary { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" style="padding:14px 18px; margin-bottom:16px;">
+      <label for="languageSelect" id="languageLabel">Language</label>
+      <select id="languageSelect" onchange="setLanguage(this.value)" style="width:100%; max-width:320px; padding:11px 12px; border:1px solid var(--border); border-radius:8px; font-size:16px;">
+        <option value="en">English</option>
+        <option value="ar">العربية</option>
+        <option value="ur">اردو</option>
+        <option value="hi">हिन्दी</option>
+      </select>
+    </div>
+    <h1>Frame Hanging Point Calculator</h1>
+    <div class="subtitle">
+      All dimensions are in centimetres. The complete frame arrangement is centred on the wall.
+    </div>
+
+    <div class="card">
+      <div style="margin-bottom: 18px;">
+        <label for="placementMode">Placement mode</label>
+        <select id="placementMode" onchange="updatePlacementMode()" style="width:100%; max-width:320px; padding:11px 12px; border:1px solid var(--border); border-radius:8px; font-size:15px;">
+          <option value="centered">Centered</option>
+          <option value="offset">Offset</option>
+        </select>
+      </div>
+
+      <div id="offsetFields" class="grid hidden" style="margin-bottom:18px;">
+        <div>
+          <label for="leftOffset">Left offset</label>
+          <input id="leftOffset" type="number" min="0" step="0.1" placeholder="e.g. 20">
+        </div>
+
+        <div>
+          <label for="rightOffset">Right offset</label>
+          <input id="rightOffset" type="number" min="0" step="0.1" placeholder="e.g. 20">
+        </div>
+
+        <div>
+          <label for="topOffset">Top offset</label>
+          <input id="topOffset" type="number" min="0" step="0.1" placeholder="e.g. 30">
+        </div>
+
+        <div>
+          <label for="bottomOffset">Bottom offset</label>
+          <input id="bottomOffset" type="number" min="0" step="0.1" placeholder="e.g. 30">
+        </div>
+      </div>
+
+      <div class="grid">
+        <div>
+          <label for="wallWidth">Wall width</label>
+          <input id="wallWidth" type="number" min="0" step="0.1" placeholder="e.g. 400">
+        </div>
+
+        <div>
+          <label for="wallHeight">Wall height</label>
+          <input id="wallHeight" type="number" min="0" step="0.1" placeholder="e.g. 280">
+        </div>
+
+        <div>
+          <label for="frameWidth">Frame width</label>
+          <input id="frameWidth" type="number" min="0" step="0.1" placeholder="e.g. 80">
+        </div>
+
+        <div>
+          <label for="frameHeight">Frame height</label>
+          <input id="frameHeight" type="number" min="0" step="0.1" placeholder="e.g. 100">
+        </div>
+
+        <div>
+          <label for="numberFrames">Number of frames</label>
+          <input id="numberFrames" type="number" min="1" step="1" placeholder="e.g. 3">
+        </div>
+
+        <div>
+          <label for="hooksPerFrame">Number of hooks per frame</label>
+          <input id="hooksPerFrame" type="number" min="1" step="1" placeholder="e.g. 2">
+        </div>
+
+        <div>
+          <label for="rows">Number of rows</label>
+          <input id="rows" type="number" min="1" step="1" placeholder="e.g. 1">
+        </div>
+
+        <div>
+          <label for="columns">Number of columns</label>
+          <input id="columns" type="number" min="1" step="1" placeholder="e.g. 3">
+        </div>
+
+        <div>
+          <label for="horizontalGap">Horizontal gap</label>
+          <input id="horizontalGap" type="number" min="0" step="0.1" placeholder="e.g. 15">
+        </div>
+
+        <div>
+          <label for="verticalGap">Vertical gap</label>
+          <input id="verticalGap" type="number" min="0" step="0.1" placeholder="e.g. 15">
+        </div>
+
+        <div>
+          <label for="hookDrop">Hook drop from frame top</label>
+          <input id="hookDrop" type="number" min="0" step="0.1" placeholder="e.g. 10">
+        </div>
+
+        <div>
+          <label for="hookInset">Hook edge inset</label>
+          <input id="hookInset" type="number" min="0" step="0.1" placeholder="e.g. 12">
+        </div>
+      </div>
+
+      <button onclick="calculateHooks()">Calculate Hook Positions</button>
+      <div id="error" class="error"></div>
+
+      <div class="note">
+        Choose how many hooks each frame uses. Hooks are distributed evenly across the frame width using the edge inset. Hook 1 is the rightmost hook, and the output shows the distance of every other hook from Hook 1. Frames are numbered from the top-right, moving left, then continuing to the next row.
+      </div>
+    </div>
+
+    <div id="resultsCard" class="card hidden">
+      <div id="summary" class="summary"></div>
+
+      <div style="display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+        <button type="button" onclick="downloadDiagram()">Download Diagram PDF (High Quality)</button>
+        <button type="button" onclick="downloadTable()">Download Table PDF (High Quality)</button>
+      </div>
+
+      <canvas id="diagramCanvas" class="hidden"></canvas>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Frame</th>
+              <th>Hook</th>
+              <th>Row</th>
+              <th>Column from right</th>
+              <th>From right wall</th>
+              <th>From Hook 1</th>
+              <th>From ceiling</th>
+              <th>From floor</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const translations = {
+      en: {
+        language: "Language", title: "Frame Hanging Point Calculator",
+        subtitle: "All dimensions are in centimetres. The complete frame arrangement is centred on the wall.",
+        placementMode: "Placement mode", centered: "Centered", offset: "Offset",
+        leftOffset: "Left offset", rightOffset: "Right offset", topOffset: "Top offset", bottomOffset: "Bottom offset",
+        wallWidth: "Wall width", wallHeight: "Wall height", frameWidth: "Frame width", frameHeight: "Frame height",
+        numberFrames: "Number of frames", hooksPerFrame: "Number of hooks per frame", rows: "Number of rows", columns: "Number of columns",
+        horizontalGap: "Horizontal gap", verticalGap: "Vertical gap", hookDrop: "Hook drop from frame top", hookInset: "Hook edge inset",
+        calculate: "Calculate Hook Positions", note: "Choose how many hooks each frame uses. Hooks are distributed evenly across the frame width using the edge inset. Hook 1 is the rightmost hook, and the output shows the distance of every other hook from Hook 1. Frames are numbered from the top-right, moving left, then continuing to the next row.",
+        downloadDiagram: "Download Diagram PDF (High Quality)", downloadTable: "Download Table PDF (High Quality)",
+        frame: "Frame", hook: "Hook", row: "Row", columnFromRight: "Column from right", fromRightWall: "From right wall", fromHook1: "From Hook 1", fromCeiling: "From ceiling", fromFloor: "From floor",
+        totalFrames: "Total frames", totalHooks: "Total hooks", arrangementSize: "Arrangement size", sideTopMargin: "Side / top margin", actualRightTopMargin: "Actual right / top margin",
+        wallDimensions: "Wall dimensions", legend: "Legend", calculatedHookPositions: "Calculated Hook Positions", fromRight: "from right",
+        errComplete: "Please complete all fields.", errPositive: "Please enter valid positive dimensions.", errWhole: "Number of frames, hooks, rows, and columns must be whole numbers.", errGrid: "Number of frames must equal rows × columns.", errDrop: "Hook drop cannot be greater than the frame height.", errInset: "Hook edge inset is too large for the frame width.", errOneHook: "For one hook, the hook is placed at the centre of the frame. Reduce the edge inset or enter 0.", errWide: "The complete frame arrangement is wider than the wall.", errTall: "The complete frame arrangement is taller than the wall.", errOffsetH: "The frame arrangement does not fit between the left and right offsets.", errOffsetV: "The frame arrangement does not fit between the top and bottom offsets.", errDownloadComplete: "Please complete all fields before downloading the diagram.", errOffsetFit: "The arrangement does not fit within the selected offsets.", errCalcFirst: "Please calculate the hook positions before downloading the table.", cm: "cm", example: "e.g."
+      },
+      ar: {
+        language: "اللغة", title: "حاسبة نقاط تعليق الإطارات",
+        subtitle: "جميع الأبعاد بالسنتيمتر. يتم توسيط مجموعة الإطارات بالكامل على الجدار.",
+        placementMode: "طريقة التوزيع", centered: "توسيط", offset: "إزاحة",
+        leftOffset: "الإزاحة من اليسار", rightOffset: "الإزاحة من اليمين", topOffset: "الإزاحة من الأعلى", bottomOffset: "الإزاحة من الأسفل",
+        wallWidth: "عرض الجدار", wallHeight: "ارتفاع الجدار", frameWidth: "عرض الإطار", frameHeight: "ارتفاع الإطار",
+        numberFrames: "عدد الإطارات", hooksPerFrame: "عدد الخطافات لكل إطار", rows: "عدد الصفوف", columns: "عدد الأعمدة",
+        horizontalGap: "المسافة الأفقية", verticalGap: "المسافة الرأسية", hookDrop: "نزول الخطاف من أعلى الإطار", hookInset: "بُعد الخطاف عن حافة الإطار",
+        calculate: "حساب مواقع الخطافات", note: "اختر عدد الخطافات لكل إطار. يتم توزيع الخطافات بالتساوي حسب بُعدها عن حافة الإطار. الخطاف 1 هو الخطاف الموجود أقصى اليمين، ويعرض الناتج مسافة كل خطاف آخر من الخطاف 1. يبدأ ترقيم الإطارات من أعلى اليمين ثم يتحرك إلى اليسار وبعدها إلى الصف التالي.",
+        downloadDiagram: "تنزيل مخطط PDF عالي الجودة", downloadTable: "تنزيل جدول PDF عالي الجودة",
+        frame: "الإطار", hook: "الخطاف", row: "الصف", columnFromRight: "العمود من اليمين", fromRightWall: "من الجدار الأيمن", fromHook1: "من الخطاف 1", fromCeiling: "من السقف", fromFloor: "من الأرضية",
+        totalFrames: "إجمالي الإطارات", totalHooks: "إجمالي الخطافات", arrangementSize: "حجم التوزيع", sideTopMargin: "الهامش الجانبي / العلوي", actualRightTopMargin: "الهامش الفعلي الأيمن / العلوي",
+        wallDimensions: "أبعاد الجدار", legend: "المفتاح", calculatedHookPositions: "مواقع الخطافات المحسوبة", fromRight: "من اليمين",
+        errComplete: "يرجى تعبئة جميع الحقول.", errPositive: "يرجى إدخال أبعاد موجبة وصحيحة.", errWhole: "يجب أن تكون أعداد الإطارات والخطافات والصفوف والأعمدة أعداداً صحيحة.", errGrid: "يجب أن يساوي عدد الإطارات عدد الصفوف × عدد الأعمدة.", errDrop: "لا يمكن أن يكون نزول الخطاف أكبر من ارتفاع الإطار.", errInset: "بُعد الخطاف عن الحافة كبير جداً بالنسبة لعرض الإطار.", errOneHook: "عند استخدام خطاف واحد يوضع في منتصف الإطار. قلل بُعد الحافة أو أدخل 0.", errWide: "مجموعة الإطارات أعرض من الجدار.", errTall: "مجموعة الإطارات أطول من الجدار.", errOffsetH: "مجموعة الإطارات لا تتسع بين الإزاحتين اليمنى واليسرى.", errOffsetV: "مجموعة الإطارات لا تتسع بين الإزاحتين العلوية والسفلية.", errDownloadComplete: "يرجى تعبئة جميع الحقول قبل تنزيل المخطط.", errOffsetFit: "التوزيع لا يتسع ضمن الإزاحات المحددة.", errCalcFirst: "يرجى حساب مواقع الخطافات قبل تنزيل الجدول.", cm: "سم", example: "مثال"
+      },
+      hi: {
+        language: "भाषा", title: "फ्रेम हैंगिंग पॉइंट कैलकुलेटर",
+        subtitle: "सभी माप सेंटीमीटर में हैं। फ्रेमों की पूरी व्यवस्था दीवार पर केंद्रित की जाती है।",
+        placementMode: "प्लेसमेंट मोड", centered: "केंद्रित", offset: "ऑफसेट",
+        leftOffset: "बायाँ ऑफसेट", rightOffset: "दायाँ ऑफसेट", topOffset: "ऊपरी ऑफसेट", bottomOffset: "निचला ऑफसेट",
+        wallWidth: "दीवार की चौड़ाई", wallHeight: "दीवार की ऊँचाई", frameWidth: "फ्रेम की चौड़ाई", frameHeight: "फ्रेम की ऊँचाई",
+        numberFrames: "फ्रेमों की संख्या", hooksPerFrame: "प्रति फ्रेम हुकों की संख्या", rows: "पंक्तियों की संख्या", columns: "स्तंभों की संख्या",
+        horizontalGap: "क्षैतिज अंतर", verticalGap: "ऊर्ध्वाधर अंतर", hookDrop: "फ्रेम के ऊपर से हुक की दूरी", hookInset: "किनारे से हुक की दूरी",
+        calculate: "हुक की स्थितियाँ गणना करें", note: "प्रत्येक फ्रेम के लिए हुकों की संख्या चुनें। हुकों को किनारे की दूरी के अनुसार फ्रेम की चौड़ाई में समान रूप से रखा जाता है। हुक 1 सबसे दायाँ हुक है, और परिणाम अन्य हुकों की हुक 1 से दूरी दिखाता है। फ्रेमों की गिनती ऊपर दाईं ओर से शुरू होकर बाईं ओर जाती है, फिर अगली पंक्ति में जारी रहती है।",
+        downloadDiagram: "उच्च गुणवत्ता वाला डायग्राम PDF डाउनलोड करें", downloadTable: "उच्च गुणवत्ता वाली तालिका PDF डाउनलोड करें",
+        frame: "फ्रेम", hook: "हुक", row: "पंक्ति", columnFromRight: "दाईं ओर से स्तंभ", fromRightWall: "दाईं दीवार से", fromHook1: "हुक 1 से", fromCeiling: "छत से", fromFloor: "फर्श से",
+        totalFrames: "कुल फ्रेम", totalHooks: "कुल हुक", arrangementSize: "व्यवस्था का आकार", sideTopMargin: "किनारा / ऊपरी मार्जिन", actualRightTopMargin: "वास्तविक दायाँ / ऊपरी मार्जिन",
+        wallDimensions: "दीवार के माप", legend: "संकेत", calculatedHookPositions: "गणना की गई हुक स्थितियाँ", fromRight: "दाईं ओर से",
+        errComplete: "कृपया सभी फ़ील्ड भरें।", errPositive: "कृपया सही धनात्मक माप दर्ज करें।", errWhole: "फ्रेम, हुक, पंक्ति और स्तंभ की संख्या पूर्णांक होनी चाहिए।", errGrid: "फ्रेमों की संख्या पंक्तियाँ × स्तंभ के बराबर होनी चाहिए।", errDrop: "हुक की नीचे की दूरी फ्रेम की ऊँचाई से अधिक नहीं हो सकती।", errInset: "किनारे से हुक की दूरी फ्रेम की चौड़ाई के लिए बहुत अधिक है।", errOneHook: "एक हुक होने पर हुक फ्रेम के केंद्र में रखा जाता है। किनारे की दूरी कम करें या 0 दर्ज करें।", errWide: "फ्रेमों की पूरी व्यवस्था दीवार से अधिक चौड़ी है।", errTall: "फ्रेमों की पूरी व्यवस्था दीवार से अधिक ऊँची है।", errOffsetH: "फ्रेम व्यवस्था बाएँ और दाएँ ऑफसेट के बीच फिट नहीं होती।", errOffsetV: "फ्रेम व्यवस्था ऊपर और नीचे के ऑफसेट के बीच फिट नहीं होती।", errDownloadComplete: "डायग्राम डाउनलोड करने से पहले सभी फ़ील्ड भरें।", errOffsetFit: "व्यवस्था चुने गए ऑफसेट के भीतर फिट नहीं होती।", errCalcFirst: "तालिका डाउनलोड करने से पहले हुक स्थितियों की गणना करें।", cm: "सेमी", example: "उदा."
+      },
+      ur: {
+        language: "زبان", title: "فریم لٹکانے کے مقامات کا کیلکولیٹر",
+        subtitle: "تمام پیمائشیں سینٹی میٹر میں ہیں۔ فریموں کی مکمل ترتیب دیوار کے درمیان رکھی جاتی ہے۔",
+        placementMode: "ترتیب کا طریقہ", centered: "درمیان میں", offset: "آف سیٹ",
+        leftOffset: "بائیں طرف کا آف سیٹ", rightOffset: "دائیں طرف کا آف سیٹ", topOffset: "اوپر کا آف سیٹ", bottomOffset: "نیچے کا آف سیٹ",
+        wallWidth: "دیوار کی چوڑائی", wallHeight: "دیوار کی اونچائی", frameWidth: "فریم کی چوڑائی", frameHeight: "فریم کی اونچائی",
+        numberFrames: "فریموں کی تعداد", hooksPerFrame: "ہر فریم کے ہکس کی تعداد", rows: "قطاروں کی تعداد", columns: "کالموں کی تعداد",
+        horizontalGap: "افقی فاصلہ", verticalGap: "عمودی فاصلہ", hookDrop: "فریم کے اوپر سے ہک کا فاصلہ", hookInset: "کنارے سے ہک کا فاصلہ",
+        calculate: "ہکس کے مقامات حساب کریں", note: "ہر فریم کے لیے ہکس کی تعداد منتخب کریں۔ ہکس کنارے کے فاصلے کے مطابق فریم کی چوڑائی میں برابر تقسیم ہوتے ہیں۔ ہک 1 سب سے دائیں ہک ہے، اور نتیجہ باقی ہکس کا ہک 1 سے فاصلہ دکھاتا ہے۔ فریموں کی گنتی اوپر دائیں سے شروع ہو کر بائیں جاتی ہے، پھر اگلی قطار میں جاری رہتی ہے۔",
+        downloadDiagram: "اعلیٰ معیار کا ڈایاگرام PDF ڈاؤن لوڈ کریں", downloadTable: "اعلیٰ معیار کی جدول PDF ڈاؤن لوڈ کریں",
+        frame: "فریم", hook: "ہک", row: "قطار", columnFromRight: "دائیں سے کالم", fromRightWall: "دائیں دیوار سے", fromHook1: "ہک 1 سے", fromCeiling: "چھت سے", fromFloor: "فرش سے",
+        totalFrames: "کل فریم", totalHooks: "کل ہکس", arrangementSize: "ترتیب کا سائز", sideTopMargin: "سائیڈ / اوپر مارجن", actualRightTopMargin: "اصل دایاں / اوپر مارجن",
+        wallDimensions: "دیوار کی پیمائش", legend: "علامات", calculatedHookPositions: "حساب شدہ ہک مقامات", fromRight: "دائیں سے",
+        errComplete: "براہ کرم تمام خانے مکمل کریں۔", errPositive: "براہ کرم درست مثبت پیمائشیں درج کریں۔", errWhole: "فریم، ہکس، قطاریں اور کالم مکمل اعداد ہونے چاہئیں۔", errGrid: "فریموں کی تعداد قطاریں × کالم کے برابر ہونی چاہیے۔", errDrop: "ہک کا فاصلہ فریم کی اونچائی سے زیادہ نہیں ہو سکتا۔", errInset: "کنارے سے ہک کا فاصلہ فریم کی چوڑائی کے لیے بہت زیادہ ہے۔", errOneHook: "ایک ہک کی صورت میں ہک فریم کے درمیان رکھا جاتا ہے۔ کنارے کا فاصلہ کم کریں یا 0 درج کریں۔", errWide: "فریموں کی مکمل ترتیب دیوار سے زیادہ چوڑی ہے۔", errTall: "فریموں کی مکمل ترتیب دیوار سے زیادہ اونچی ہے۔", errOffsetH: "فریموں کی ترتیب بائیں اور دائیں آف سیٹ کے درمیان فٹ نہیں ہوتی۔", errOffsetV: "فریموں کی ترتیب اوپر اور نیچے آف سیٹ کے درمیان فٹ نہیں ہوتی۔", errDownloadComplete: "ڈایاگرام ڈاؤن لوڈ کرنے سے پہلے تمام خانے مکمل کریں۔", errOffsetFit: "ترتیب منتخب آف سیٹس کے اندر فٹ نہیں ہوتی۔", errCalcFirst: "جدول ڈاؤن لوڈ کرنے سے پہلے ہک مقامات حساب کریں۔", cm: "سم", example: "مثال"
+      }
+    };
+
+    let currentLanguage = localStorage.getItem("frameCalculatorLanguage") || "en";
+    function t(key) { return translations[currentLanguage]?.[key] || translations.en[key] || key; }
+    function isRTL() { return currentLanguage === "ar" || currentLanguage === "ur"; }
+
+    function setLanguage(language) {
+      currentLanguage = translations[language] ? language : "en";
+      localStorage.setItem("frameCalculatorLanguage", currentLanguage);
+      document.documentElement.lang = currentLanguage;
+      document.documentElement.dir = isRTL() ? "rtl" : "ltr";
+      document.getElementById("languageSelect").value = currentLanguage;
+      document.getElementById("languageLabel").textContent = t("language");
+      document.querySelector("h1").textContent = t("title");
+      document.querySelector(".subtitle").textContent = t("subtitle");
+
+      const labelMap = {
+        placementMode:"placementMode", leftOffset:"leftOffset", rightOffset:"rightOffset", topOffset:"topOffset", bottomOffset:"bottomOffset",
+        wallWidth:"wallWidth", wallHeight:"wallHeight", frameWidth:"frameWidth", frameHeight:"frameHeight", numberFrames:"numberFrames",
+        hooksPerFrame:"hooksPerFrame", rows:"rows", columns:"columns", horizontalGap:"horizontalGap", verticalGap:"verticalGap", hookDrop:"hookDrop", hookInset:"hookInset"
+      };
+      Object.entries(labelMap).forEach(([id,key]) => {
+        const label=document.querySelector(`label[for="${id}"]`); if(label) label.textContent=t(key);
+      });
+      document.querySelector('#placementMode option[value="centered"]').textContent=t("centered");
+      document.querySelector('#placementMode option[value="offset"]').textContent=t("offset");
+      document.querySelector('button[onclick="calculateHooks()"]') .textContent=t("calculate");
+      document.querySelector('.note').textContent=t("note");
+      document.querySelector('button[onclick="downloadDiagram()"]') .textContent=t("downloadDiagram");
+      document.querySelector('button[onclick="downloadTable()"]') .textContent=t("downloadTable");
+      const keys=["frame","hook","row","columnFromRight","fromRightWall","fromHook1","fromCeiling","fromFloor"];
+      document.querySelectorAll('thead th').forEach((th,i)=>th.textContent=t(keys[i]));
+
+      const placeholders={leftOffset:20,rightOffset:20,topOffset:30,bottomOffset:30,wallWidth:400,wallHeight:280,frameWidth:80,frameHeight:100,numberFrames:3,hooksPerFrame:2,rows:1,columns:3,horizontalGap:15,verticalGap:15,hookDrop:10,hookInset:12};
+      Object.entries(placeholders).forEach(([id,val])=>document.getElementById(id).placeholder=`${t("example")} ${val}`);
+      if (!document.getElementById("resultsCard").classList.contains("hidden")) calculateHooks();
+    }
+
+    function updatePlacementMode() {
+      const mode = document.getElementById("placementMode").value;
+      const offsetFields = document.getElementById("offsetFields");
+      const ids = ["leftOffset", "rightOffset", "topOffset", "bottomOffset"];
+
+      if (mode === "offset") {
+        offsetFields.classList.remove("hidden");
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          el.disabled = false;
+          if (el.value === "") el.value = 0;
+        });
+      } else {
+        offsetFields.classList.add("hidden");
+        ids.forEach(id => {
+          const el = document.getElementById(id);
+          el.disabled = true;
+          el.value = 0;
+        });
+      }
+    }
+
+    function updateSingleFrameMode() {
+      const numberFramesInput = document.getElementById("numberFrames");
+      const rawValue = String(numberFramesInput.value || "").trim();
+      const numberFrames = parseInt(rawValue, 10);
+      const singleFrame = numberFrames === 1;
+
+      const rows = document.getElementById("rows");
+      const columns = document.getElementById("columns");
+      const horizontalGap = document.getElementById("horizontalGap");
+      const verticalGap = document.getElementById("verticalGap");
+
+      const fields = [rows, columns, horizontalGap, verticalGap];
+
+      if (singleFrame) {
+        rows.value = 1;
+        columns.value = 1;
+        horizontalGap.value = 0;
+        verticalGap.value = 0;
+
+        fields.forEach(field => {
+          field.disabled = true;
+          field.setAttribute("aria-disabled", "true");
+          field.closest("div").style.opacity = "0.5";
+        });
+      } else {
+        fields.forEach(field => {
+          field.disabled = false;
+          field.removeAttribute("aria-disabled");
+          field.closest("div").style.opacity = "1";
+        });
+      }
+    }
+
+    function valueOf(id) {
+      return Number(document.getElementById(id).value);
+    }
+
+    function round2(value) {
+      return Math.round((value + Number.EPSILON) * 100) / 100;
+    }
+
+    function calculateHooks() {
+      const placementMode = document.getElementById("placementMode").value;
+      const wallWidth = valueOf("wallWidth");
+      const wallHeight = valueOf("wallHeight");
+      const frameWidth = valueOf("frameWidth");
+      const frameHeight = valueOf("frameHeight");
+      const numberFrames = valueOf("numberFrames");
+      const hooksPerFrame = valueOf("hooksPerFrame");
+      const rows = valueOf("rows");
+      const columns = valueOf("columns");
+      const horizontalGap = valueOf("horizontalGap");
+      const verticalGap = valueOf("verticalGap");
+      const hookDrop = valueOf("hookDrop");
+      const hookInset = valueOf("hookInset");
+      const leftOffset = valueOf("leftOffset");
+      const rightOffset = valueOf("rightOffset");
+      const topOffset = valueOf("topOffset");
+      const bottomOffset = valueOf("bottomOffset");
+
+      const error = document.getElementById("error");
+      const resultsCard = document.getElementById("resultsCard");
+      const resultsBody = document.getElementById("resultsBody");
+      const summary = document.getElementById("summary");
+
+      error.textContent = "";
+      resultsBody.innerHTML = "";
+      summary.innerHTML = "";
+      resultsCard.classList.add("hidden");
+
+      const values = [
+        wallWidth, wallHeight, frameWidth, frameHeight,
+        numberFrames, hooksPerFrame, rows, columns, horizontalGap,
+        verticalGap, hookDrop, hookInset,
+        leftOffset, rightOffset, topOffset, bottomOffset
+      ];
+
+      if (values.some(v => !Number.isFinite(v))) {
+        error.textContent = t("errComplete");
+        return;
+      }
+
+      if (
+        wallWidth <= 0 || wallHeight <= 0 ||
+        frameWidth <= 0 || frameHeight <= 0 ||
+        numberFrames <= 0 || hooksPerFrame <= 0 || rows <= 0 || columns <= 0 ||
+        horizontalGap < 0 || verticalGap < 0 ||
+        hookDrop < 0 || hookInset < 0 ||
+        leftOffset < 0 || rightOffset < 0 ||
+        topOffset < 0 || bottomOffset < 0
+      ) {
+        error.textContent = t("errPositive");
+        return;
+      }
+
+      if (
+        !Number.isInteger(numberFrames) ||
+        !Number.isInteger(hooksPerFrame) ||
+        !Number.isInteger(rows) ||
+        !Number.isInteger(columns)
+      ) {
+        error.textContent = t("errWhole");
+        return;
+      }
+
+      if (rows * columns !== numberFrames) {
+        error.textContent = t("errGrid");
+        return;
+      }
+
+      if (hookDrop > frameHeight) {
+        error.textContent = t("errDrop");
+        return;
+      }
+
+      if (hooksPerFrame > 1 && hookInset * 2 >= frameWidth) {
+        error.textContent = t("errInset");
+        return;
+      }
+
+      if (hooksPerFrame === 1 && hookInset > frameWidth / 2) {
+        error.textContent = t("errOneHook");
+        return;
+      }
+
+      const arrangementWidth =
+        (columns * frameWidth) + ((columns - 1) * horizontalGap);
+
+      const arrangementHeight =
+        (rows * frameHeight) + ((rows - 1) * verticalGap);
+
+      if (arrangementWidth > wallWidth) {
+        error.textContent = t("errWide");
+        return;
+      }
+
+      if (arrangementHeight > wallHeight) {
+        error.textContent = t("errTall");
+        return;
+      }
+
+      let sideMargin;
+      let topMargin;
+
+      if (placementMode === "centered") {
+        sideMargin = (wallWidth - arrangementWidth) / 2;
+        topMargin = (wallHeight - arrangementHeight) / 2;
+      } else {
+        const availableWidth = wallWidth - leftOffset - rightOffset;
+        const availableHeight = wallHeight - topOffset - bottomOffset;
+
+        if (availableWidth < arrangementWidth) {
+          error.textContent = t("errOffsetH");
+          return;
+        }
+
+        if (availableHeight < arrangementHeight) {
+          error.textContent = t("errOffsetV");
+          return;
+        }
+
+        // Centre the arrangement inside the usable area remaining after all four offsets.
+        sideMargin = rightOffset + ((availableWidth - arrangementWidth) / 2);
+        topMargin = topOffset + ((availableHeight - arrangementHeight) / 2);
+      }
+
+      const diagramRows = [];
+      const allDiagramHooks = [];
+      const frameHookGroups = [];
+      const rowHookReferences = [];
+      let frameNumber = 1;
+
+      for (let row = 0; row < rows; row++) {
+        const frameTopFromCeiling =
+          topMargin + row * (frameHeight + verticalGap);
+
+        const hookFromCeiling =
+          frameTopFromCeiling + hookDrop;
+
+        const hookFromFloor =
+          wallHeight - hookFromCeiling;
+
+        for (let colFromRight = 0; colFromRight < columns; colFromRight++) {
+          const frameRightFromWall =
+            sideMargin + colFromRight * (frameWidth + horizontalGap);
+
+          let hookPositions = [];
+
+          if (hooksPerFrame === 1) {
+            hookPositions = [frameRightFromWall + frameWidth / 2];
+          } else {
+            const usableWidth = frameWidth - (2 * hookInset);
+            const hookSpacing = usableWidth / (hooksPerFrame - 1);
+
+            for (let hookIndex = 0; hookIndex < hooksPerFrame; hookIndex++) {
+              hookPositions.push(
+                frameRightFromWall + hookInset + (hookIndex * hookSpacing)
+              );
+            }
+          }
+
+          const firstHookFromRight = hookPositions[0];
+
+          hookPositions.forEach((fromRight, hookIndex) => {
+            const distanceFromHook1 = fromRight - firstHookFromRight;
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${frameNumber}</td>
+              <td>${t("hook")} ${hookIndex + 1} ${t("fromRight")}</td>
+              <td>${row + 1}</td>
+              <td>${colFromRight + 1}</td>
+              <td>${round2(fromRight)} ${t("cm")}</td>
+              <td>${round2(distanceFromHook1)} ${t("cm")}</td>
+              <td>${round2(hookFromCeiling)} ${t("cm")}</td>
+              <td>${round2(hookFromFloor)} ${t("cm")}</td>
+            `;
+            resultsBody.appendChild(tr);
+          });
+
+          frameNumber++;
+        }
+      }
+
+      summary.innerHTML = `
+        <div class="summary-item">
+          ${t("totalFrames")}
+          <strong>${numberFrames}</strong>
+        </div>
+        <div class="summary-item">
+          ${t("totalHooks")}
+          <strong>${numberFrames * hooksPerFrame}</strong>
+        </div>
+        <div class="summary-item">
+          ${t("arrangementSize")}
+          <strong>${round2(arrangementWidth)} × ${round2(arrangementHeight)} ${t("cm")}</strong>
+        </div>
+        <div class="summary-item">
+          ${placementMode === "centered" ? t("sideTopMargin") : t("actualRightTopMargin")}
+          <strong>${round2(sideMargin)} / ${round2(topMargin)} ${t("cm")}</strong>
+        </div>
+      `;
+
+      resultsCard.classList.remove("hidden");
+    }
+
+    function downloadCanvasAsPdf(canvas, filename) {
+      const jpegDataUrl = canvas.toDataURL("image/jpeg", 1.0);
+      const base64 = jpegDataUrl.split(",")[1];
+      const binary = atob(base64);
+      const imageBytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        imageBytes[i] = binary.charCodeAt(i);
+      }
+
+      const pageWidth = 842;
+      const pageHeight = 595;
+      const margin = 6;
+      const scale = Math.min(
+        (pageWidth - margin * 2) / canvas.width,
+        (pageHeight - margin * 2) / canvas.height
+      );
+      const drawWidth = canvas.width * scale;
+      const drawHeight = canvas.height * scale;
+      const drawX = (pageWidth - drawWidth) / 2;
+      const drawY = (pageHeight - drawHeight) / 2;
+
+      const encoder = new TextEncoder();
+      const chunks = [];
+      const offsets = [0];
+      let length = 0;
+
+      function addBytes(bytes) {
+        chunks.push(bytes);
+        length += bytes.length;
+      }
+
+      function addText(text) {
+        addBytes(encoder.encode(text));
+      }
+
+      addText("%PDF-1.4\n%PDFGEN\n");
+
+      function startObject(number) {
+        offsets[number] = length;
+        addText(`${number} 0 obj\n`);
+      }
+
+      startObject(1);
+      addText("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+
+      startObject(2);
+      addText("<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+
+      startObject(3);
+      addText(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] ` +
+        `/Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`
+      );
+
+      startObject(4);
+      addText(
+        `<< /Type /XObject /Subtype /Image /Width ${canvas.width} ` +
+        `/Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 ` +
+        `/Filter /DCTDecode /Length ${imageBytes.length} >>\nstream\n`
+      );
+      addBytes(imageBytes);
+      addText("\nendstream\nendobj\n");
+
+      const content =
+        `q\n${drawWidth.toFixed(3)} 0 0 ${drawHeight.toFixed(3)} ` +
+        `${drawX.toFixed(3)} ${drawY.toFixed(3)} cm\n/Im0 Do\nQ\n`;
+      const contentBytes = encoder.encode(content);
+
+      startObject(5);
+      addText(`<< /Length ${contentBytes.length} >>\nstream\n`);
+      addBytes(contentBytes);
+      addText("endstream\nendobj\n");
+
+      const xrefOffset = length;
+      addText("xref\n0 6\n");
+      addText("0000000000 65535 f \n");
+      for (let i = 1; i <= 5; i++) {
+        addText(`${String(offsets[i]).padStart(10, "0")} 00000 n \n`);
+      }
+      addText(
+        `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`
+      );
+
+      const pdfBytes = new Uint8Array(length);
+      let position = 0;
+      chunks.forEach(chunk => {
+        pdfBytes.set(chunk, position);
+        position += chunk.length;
+      });
+
+      const blob = new Blob([pdfBytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    function downloadDiagram() {
+      const placementMode = document.getElementById("placementMode").value;
+      const wallWidth = valueOf("wallWidth");
+      const wallHeight = valueOf("wallHeight");
+      const frameWidth = valueOf("frameWidth");
+      const frameHeight = valueOf("frameHeight");
+      const numberFrames = valueOf("numberFrames");
+      const hooksPerFrame = valueOf("hooksPerFrame");
+      const rows = valueOf("rows");
+      const columns = valueOf("columns");
+      const horizontalGap = valueOf("horizontalGap");
+      const verticalGap = valueOf("verticalGap");
+      const hookDrop = valueOf("hookDrop");
+      const hookInset = valueOf("hookInset");
+      const leftOffset = valueOf("leftOffset");
+      const rightOffset = valueOf("rightOffset");
+      const topOffset = valueOf("topOffset");
+      const bottomOffset = valueOf("bottomOffset");
+
+      const error = document.getElementById("error");
+      error.textContent = "";
+
+      const values = [
+        wallWidth, wallHeight, frameWidth, frameHeight,
+        numberFrames, hooksPerFrame, rows, columns,
+        horizontalGap, verticalGap, hookDrop, hookInset,
+        leftOffset, rightOffset, topOffset, bottomOffset
+      ];
+
+      if (values.some(v => !Number.isFinite(v))) {
+        error.textContent = t("errDownloadComplete");
+        return;
+      }
+
+      if (rows * columns !== numberFrames) {
+        error.textContent = t("errGrid");
+        return;
+      }
+
+      const arrangementWidth =
+        (columns * frameWidth) + ((columns - 1) * horizontalGap);
+
+      const arrangementHeight =
+        (rows * frameHeight) + ((rows - 1) * verticalGap);
+
+      let sideMargin;
+      let topMargin;
+
+      if (placementMode === "centered") {
+        sideMargin = (wallWidth - arrangementWidth) / 2;
+        topMargin = (wallHeight - arrangementHeight) / 2;
+      } else {
+        const availableWidth = wallWidth - leftOffset - rightOffset;
+        const availableHeight = wallHeight - topOffset - bottomOffset;
+
+        if (availableWidth < arrangementWidth || availableHeight < arrangementHeight) {
+          error.textContent = t("errOffsetFit");
+          return;
+        }
+
+        sideMargin = rightOffset + ((availableWidth - arrangementWidth) / 2);
+        topMargin = topOffset + ((availableHeight - arrangementHeight) / 2);
+      }
+
+      const canvas = document.getElementById("diagramCanvas");
+      const ctx = canvas.getContext("2d");
+      ctx.direction = isRTL() ? "rtl" : "ltr";
+
+      // Render at 4× pixel density for sharp PDF zooming.
+      // The canvas width is calculated from the actual diagram content,
+      // instead of using a fixed wide page that leaves empty space.
+      const maxLogicalWidth = 1800;
+      const logicalHeight = 1273;
+      const qualityScale = 4;
+
+      // Reserve space only for dimensions that are actually drawn.
+      const topDimensionRows = columns * hooksPerFrame;
+      const topSpace = Math.min(380, 55 + topDimensionRows * 22);
+      const leftSpace = 75;
+
+      const rightDimensionStep = 30;
+      const rightDimensionStart = 38;
+      const rightSpace = Math.min(
+        230,
+        75 + Math.max(0, rows - 1) * rightDimensionStep
+      );
+      const bottomSpace = 105;
+
+      const heightScale =
+        (logicalHeight - topSpace - bottomSpace) / wallHeight;
+      const widthScale =
+        (maxLogicalWidth - leftSpace - rightSpace) / wallWidth;
+      const scale = Math.min(heightScale, widthScale);
+
+      // Crop the page closely around the wall and its dimensions.
+      const logicalWidth = Math.ceil(
+        leftSpace + (wallWidth * scale) + rightSpace
+      );
+
+      canvas.width = logicalWidth * qualityScale;
+      canvas.height = logicalHeight * qualityScale;
+      ctx.setTransform(qualityScale, 0, 0, qualityScale, 0, 0);
+
+      ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, logicalWidth, logicalHeight);
+
+      const wallX = leftSpace;
+      const wallY = topSpace;
+      const wallW = wallWidth * scale;
+      const wallH = wallHeight * scale;
+
+      ctx.strokeStyle = "#111111";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(wallX, wallY, wallW, wallH);
+
+      function drawDimension(x1, y1, x2, y2, label, orientation = "horizontal") {
+        ctx.save();
+        ctx.strokeStyle = "#222222";
+        ctx.fillStyle = "#222222";
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        const head = 9;
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+
+        function arrowHead(x, y, directionAngle) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(
+            x - head * Math.cos(directionAngle - Math.PI / 6),
+            y - head * Math.sin(directionAngle - Math.PI / 6)
+          );
+          ctx.lineTo(
+            x - head * Math.cos(directionAngle + Math.PI / 6),
+            y - head * Math.sin(directionAngle + Math.PI / 6)
+          );
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        arrowHead(x2, y2, angle);
+        arrowHead(x1, y1, angle + Math.PI);
+
+        ctx.font = "bold 17px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        if (orientation === "vertical") {
+          ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+          ctx.rotate(-Math.PI / 2);
+          const tw = ctx.measureText(label).width + 16;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(-tw / 2, -13, tw, 26);
+          ctx.fillStyle = "#222222";
+          ctx.fillText(label, 0, 0);
+        } else {
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          const tw = ctx.measureText(label).width + 16;
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(mx - tw / 2, my - 13, tw, 26);
+          ctx.fillStyle = "#222222";
+          ctx.fillText(label, mx, my);
+        }
+
+        ctx.restore();
+      }
+
+      function drawExtensionLine(x1, y1, x2, y2) {
+        ctx.save();
+        ctx.strokeStyle = "#777777";
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const diagramRows = [];
+      const allDiagramHooks = [];
+      const frameHookGroups = [];
+      const rowHookReferences = [];
+      let frameNumber = 1;
+
+      for (let row = 0; row < rows; row++) {
+        const frameTopFromCeiling =
+          topMargin + row * (frameHeight + verticalGap);
+
+        const hookFromCeiling =
+          frameTopFromCeiling + hookDrop;
+
+        for (let colFromRight = 0; colFromRight < columns; colFromRight++) {
+          const frameRightFromWall =
+            sideMargin + colFromRight * (frameWidth + horizontalGap);
+
+          const frameLeftFromWall =
+            wallWidth - frameRightFromWall - frameWidth;
+
+          const frameX = wallX + frameLeftFromWall * scale;
+          const frameY = wallY + frameTopFromCeiling * scale;
+          const frameW = frameWidth * scale;
+          const frameH = frameHeight * scale;
+
+          ctx.save();
+          ctx.strokeStyle = "rgba(0,0,0,0.38)";
+          ctx.fillStyle = "rgba(0,0,0,0.04)";
+          ctx.lineWidth = 3;
+          ctx.fillRect(frameX, frameY, frameW, frameH);
+          ctx.strokeRect(frameX, frameY, frameW, frameH);
+          ctx.restore();
+
+          ctx.fillStyle = "rgba(0,0,0,0.55)";
+          ctx.font = currentLanguage === "hi" ? "bold 18px sans-serif" : "bold 18px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(`${t("frame")} ${frameNumber}`, frameX + frameW / 2, frameY + frameH / 2);
+
+          let hookPositions = [];
+
+          if (hooksPerFrame === 1) {
+            hookPositions = [frameRightFromWall + frameWidth / 2];
+          } else {
+            const usableWidth = frameWidth - (2 * hookInset);
+            const hookSpacing = usableWidth / (hooksPerFrame - 1);
+
+            for (let hookIndex = 0; hookIndex < hooksPerFrame; hookIndex++) {
+              hookPositions.push(
+                frameRightFromWall + hookInset + (hookIndex * hookSpacing)
+              );
+            }
+          }
+
+          const hookY = wallY + hookFromCeiling * scale;
+          const hookXs = hookPositions.map(
+            fromRight => wallX + (wallWidth - fromRight) * scale
+          );
+
+          frameHookGroups.push({
+            frame: frameNumber,
+            hookXs: [...hookXs],
+            hookPositions: [...hookPositions],
+            hookY: hookY
+          });
+
+          if (colFromRight === 0) {
+            rowHookReferences.push({
+              row: row + 1,
+              x: hookXs[0],
+              y: hookY,
+              fromFloor: wallHeight - hookFromCeiling
+            });
+          }
+
+          // Draw all hooks.
+          hookXs.forEach((hookX, hookIndex) => {
+            ctx.beginPath();
+            ctx.arc(hookX, hookY, 8, 0, Math.PI * 2);
+            ctx.fillStyle = "#d60000";
+            ctx.fill();
+
+            ctx.fillStyle = "#111111";
+            ctx.font = currentLanguage === "hi" ? "bold 15px sans-serif" : "bold 15px Arial";
+            ctx.textAlign = "center";
+            ctx.fillText(`H${hookIndex + 1}`, hookX, hookY - 16);
+
+            diagramRows.push({
+              frame: frameNumber,
+              hook: `${t("hook")} ${hookIndex + 1}`,
+              row: row + 1,
+              column: colFromRight + 1,
+              fromRight: round2(hookPositions[hookIndex]),
+              fromHook1: round2(hookPositions[hookIndex] - hookPositions[0]),
+              fromCeiling: round2(hookFromCeiling),
+              fromFloor: round2(wallHeight - hookFromCeiling)
+            });
+
+            allDiagramHooks.push({
+              x: hookX,
+              y: hookY,
+              fromRight: hookPositions[hookIndex],
+              fromTop: hookFromCeiling,
+              fromBottom: wallHeight - hookFromCeiling,
+              frame: frameNumber,
+              row: row + 1,
+              hook: hookIndex + 1
+            });
+          });
+
+          frameNumber++;
+        }
+      }
+
+      // Draw only one spacing dimension per frame:
+      // from the first hook to the last hook.
+      frameHookGroups.forEach((group, groupIndex) => {
+        if (group.hookXs.length < 2) return;
+
+        const firstHookX = group.hookXs[0];
+        const lastHookX = group.hookXs[group.hookXs.length - 1];
+        const spacing = Math.abs(
+          group.hookPositions[group.hookPositions.length - 1] -
+          group.hookPositions[0]
+        );
+
+        const spacingDimY = group.hookY + 48 + ((groupIndex % 3) * 24);
+
+        drawExtensionLine(firstHookX, group.hookY, firstHookX, spacingDimY);
+        drawExtensionLine(lastHookX, group.hookY, lastHookX, spacingDimY);
+        drawDimension(
+          firstHookX,
+          spacingDimY,
+          lastHookX,
+          spacingDimY,
+          `${round2(spacing)} ${t("cm")}`,
+          "horizontal"
+        );
+      });
+
+      // Draw only one top and one bottom dimension for the complete wall.
+      if (allDiagramHooks.length > 0) {
+        const verticalReference = allDiagramHooks[0];
+
+        const topDimX = wallX - 55;
+        drawExtensionLine(verticalReference.x, wallY, topDimX, wallY);
+        drawExtensionLine(verticalReference.x, verticalReference.y, topDimX, verticalReference.y);
+        drawDimension(
+          topDimX,
+          wallY,
+          topDimX,
+          verticalReference.y,
+          `${round2(verticalReference.fromTop)} ${t("cm")}`,
+          "vertical"
+        );
+
+        // Draw one floor-to-hook dimension for each row.
+        rowHookReferences.forEach((rowRef, rowIndex) => {
+          const bottomDimX =
+            wallX + wallW + rightDimensionStart +
+            (rowIndex * rightDimensionStep);
+
+          drawExtensionLine(rowRef.x, rowRef.y, bottomDimX, rowRef.y);
+          drawExtensionLine(rowRef.x, wallY + wallH, bottomDimX, wallY + wallH);
+          drawDimension(
+            bottomDimX,
+            rowRef.y,
+            bottomDimX,
+            wallY + wallH,
+            `${round2(rowRef.fromFloor)} ${t("cm")}`,
+            "vertical"
+          );
+        });
+
+        // Show horizontal right-wall dimensions for every hook in the
+        // top row, including a fourth or additional column when entered.
+        const topRowFrameHooks = allDiagramHooks
+          .filter(hook => hook.row === 1)
+          .sort((a, b) => {
+            if (a.frame !== b.frame) return a.frame - b.frame;
+            return a.hook - b.hook;
+          });
+
+        topRowFrameHooks.forEach((hook, index) => {
+          const dimY = wallY - 35 - (index * 22);
+
+          drawExtensionLine(hook.x, hook.y, hook.x, dimY);
+          drawExtensionLine(wallX + wallW, wallY, wallX + wallW, dimY);
+          drawDimension(
+            hook.x,
+            dimY,
+            wallX + wallW,
+            dimY,
+            `${round2(hook.fromRight)} ${t("cm")}`,
+            "horizontal"
+          );
+        });
+      }
+
+      ctx.fillStyle = "#111111";
+      ctx.font = currentLanguage === "hi" ? "bold 20px sans-serif" : "bold 20px Arial";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(
+        `${t("wallDimensions")}: ${round2(wallWidth)} × ${round2(wallHeight)} ${t("cm")}`,
+        wallX + wallW / 2,
+        wallY + wallH + 42
+      );
+
+      const legendY = wallY + wallH + 82;
+
+      ctx.fillStyle = "#111111";
+      ctx.font = currentLanguage === "hi" ? "16px sans-serif" : "16px Arial";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(`${t("legend")}:`, wallX, legendY);
+
+      ctx.save();
+      ctx.strokeStyle = "rgba(0,0,0,0.38)";
+      ctx.fillStyle = "rgba(0,0,0,0.04)";
+      ctx.lineWidth = 3;
+      ctx.fillRect(wallX + 75, legendY - 20, 52, 30);
+      ctx.strokeRect(wallX + 75, legendY - 20, 52, 30);
+      ctx.restore();
+      ctx.fillText(t("frame"), wallX + 138, legendY + 1);
+
+      ctx.beginPath();
+      ctx.arc(wallX + 250, legendY - 5, 8, 0, Math.PI * 2);
+      ctx.fillStyle = "#d60000";
+      ctx.fill();
+      ctx.fillStyle = "#111111";
+      ctx.fillText(t("hook"), wallX + 266, legendY + 1);
+
+      downloadCanvasAsPdf(
+        canvas,
+        "frame-hanging-dimension-diagram.pdf"
+      );
+    }
+
+    function downloadTable() {
+      const resultsBody = document.getElementById("resultsBody");
+      const rows = Array.from(resultsBody.querySelectorAll("tr"));
+
+      if (rows.length === 0) {
+        document.getElementById("error").textContent =
+          t("errCalcFirst");
+        return;
+      }
+
+      const headers = [
+        t("frame"), t("hook"), t("row"), t("columnFromRight"),
+        t("fromRightWall"), t("fromHook1"), t("fromCeiling"), t("fromFloor")
+      ];
+
+      const data = rows.map(row =>
+        Array.from(row.querySelectorAll("td")).map(cell => cell.textContent.trim())
+      );
+
+      const summaryItems = Array.from(
+        document.querySelectorAll("#summary .summary-item")
+      ).map(item => {
+        const strong = item.querySelector("strong");
+        const label = item.childNodes[0]?.textContent.trim() || "";
+        return {
+          label,
+          value: strong ? strong.textContent.trim() : ""
+        };
+      });
+
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d");
+      const padding = 40;
+      const titleHeight = 65;
+      const summaryHeight = 95;
+      const summaryGap = 12;
+      const headerHeight = 48;
+      const rowHeight = 42;
+      const columnWidths = [90, 150, 80, 180, 170, 150, 150, 150];
+      const tableWidth = columnWidths.reduce((sum, width) => sum + width, 0);
+
+      const logicalTableWidth = tableWidth + padding * 2;
+      const logicalTableHeight =
+        padding * 2 + titleHeight + summaryHeight + summaryGap +
+        headerHeight + data.length * rowHeight;
+      const tableQualityScale = 4;
+
+      canvas.width = logicalTableWidth * tableQualityScale;
+      canvas.height = logicalTableHeight * tableQualityScale;
+      ctx.setTransform(tableQualityScale, 0, 0, tableQualityScale, 0, 0);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, logicalTableWidth, logicalTableHeight);
+      ctx.fillStyle = "#111111";
+      ctx.font = currentLanguage === "hi" ? "bold 26px sans-serif" : "bold 26px Arial";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(t("calculatedHookPositions"), padding, padding + titleHeight / 2);
+
+      const summaryY = padding + titleHeight;
+      const summaryBoxWidth =
+        (tableWidth - summaryGap * Math.max(0, summaryItems.length - 1)) /
+        Math.max(1, summaryItems.length);
+
+      summaryItems.forEach((item, index) => {
+        const boxX = padding + index * (summaryBoxWidth + summaryGap);
+
+        ctx.fillStyle = "#f7f8fa";
+        ctx.strokeStyle = "#d1d5db";
+        ctx.lineWidth = 1.5;
+        ctx.fillRect(boxX, summaryY, summaryBoxWidth, summaryHeight);
+        ctx.strokeRect(boxX, summaryY, summaryBoxWidth, summaryHeight);
+
+        ctx.fillStyle = "#111111";
+        ctx.font = currentLanguage === "hi" ? "16px sans-serif" : "16px Arial";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(item.label, boxX + 14, summaryY + 29);
+
+        ctx.font = "bold 22px Arial";
+        ctx.fillText(item.value, boxX + 14, summaryY + 63);
+      });
+
+      const tableX = padding;
+      const tableY = padding + titleHeight + summaryHeight + summaryGap;
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillRect(tableX, tableY, tableWidth, headerHeight);
+
+      let x = tableX;
+      headers.forEach((header, index) => {
+        const width = columnWidths[index];
+        ctx.strokeStyle = "#111111";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, tableY, width, headerHeight);
+        ctx.fillStyle = "#111111";
+        ctx.font = currentLanguage === "hi" ? "bold 15px sans-serif" : "bold 15px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(header, x + width / 2, tableY + headerHeight / 2);
+        x += width;
+      });
+
+      data.forEach((row, rowIndex) => {
+        const y = tableY + headerHeight + rowIndex * rowHeight;
+        if (rowIndex % 2 === 1) {
+          ctx.fillStyle = "#f9fafb";
+          ctx.fillRect(tableX, y, tableWidth, rowHeight);
+        }
+        let cellX = tableX;
+        row.forEach((value, colIndex) => {
+          const width = columnWidths[colIndex];
+          ctx.strokeStyle = "#9ca3af";
+          ctx.lineWidth = 1;
+          ctx.strokeRect(cellX, y, width, rowHeight);
+          ctx.fillStyle = "#111111";
+          ctx.font = currentLanguage === "hi" ? "14px sans-serif" : "14px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(value, cellX + width / 2, y + rowHeight / 2);
+          cellX += width;
+        });
+      });
+
+      downloadCanvasAsPdf(
+        canvas,
+        "frame-hanging-hook-table.pdf"
+      );
+    }
+
+
+    function setupEnterNavigation() {
+      const formControls = Array.from(
+        document.querySelectorAll('#placementMode, input[type="number"]')
+      );
+
+      function isAvailable(control) {
+        if (control.disabled) return false;
+        const hiddenParent = control.closest('.hidden');
+        if (hiddenParent) return false;
+        const style = window.getComputedStyle(control);
+        return style.display !== 'none' && style.visibility !== 'hidden';
+      }
+
+      formControls.forEach(control => {
+        control.addEventListener('keydown', event => {
+          if (event.key !== 'Enter') return;
+          event.preventDefault();
+
+          const availableControls = formControls.filter(isAvailable);
+          const currentIndex = availableControls.indexOf(control);
+          const nextControl = availableControls[currentIndex + 1];
+
+          if (nextControl) {
+            nextControl.focus();
+            if (
+              nextControl.tagName === 'INPUT' &&
+              typeof nextControl.select === 'function'
+            ) {
+              nextControl.select();
+            }
+          } else {
+            calculateHooks();
+          }
+        });
+      });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      setLanguage(currentLanguage);
+      updatePlacementMode();
+      updateSingleFrameMode();
+      setupEnterNavigation();
+
+      const numberFramesInput = document.getElementById("numberFrames");
+
+      ["input", "change", "keyup", "blur"].forEach(eventName => {
+        numberFramesInput.addEventListener(eventName, updateSingleFrameMode);
+      });
+    });
+  
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./service-worker.js").catch(console.error);
+      });
+    }
+
+  </script>
+</body>
+</html>
